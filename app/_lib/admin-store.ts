@@ -37,6 +37,7 @@ export interface AdminUser {
   status: "Active" | "Pending" | "Suspended";
   joinedDate: string;
   lastActive?: string;
+  accessedAt?: string;
   avatarUrl?: string;
   emailVerified: boolean;
   provider: string;
@@ -403,11 +404,13 @@ export function useAdminStore() {
 
       // 2. Fetch real registered Appwrite Auth users
       try {
-        const userRes = await fetch("/api/appwrite/users", { cache: "no-store" });
-        const userJson = await userRes.json();
-        if (userJson.success && Array.isArray(userJson.users) && userJson.users.length > 0) {
-          setUsers(userJson.users);
-          setStoredData(STORAGE_KEYS.USERS, userJson.users);
+        const userRes = await fetch(`/api/appwrite/users?t=${Date.now()}`, { cache: "no-store" });
+        if (userRes.ok) {
+          const userJson = await userRes.json();
+          if (userJson.success && Array.isArray(userJson.users)) {
+            setUsers(userJson.users);
+            setStoredData(STORAGE_KEYS.USERS, userJson.users);
+          }
         }
       } catch (uErr) {
         console.warn("Could not fetch real users from Appwrite Auth:", uErr);

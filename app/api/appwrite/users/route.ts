@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Client, Users, TablesDB, ID } from "node-appwrite";
+import { Client, Users, TablesDB, ID, Query } from "node-appwrite";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function getAppwriteServices() {
   const apiKey = process.env.APPWRITE_API_KEY;
@@ -29,22 +30,38 @@ export async function GET() {
     }
     const { users, tablesDB, databaseId } = services;
 
-    // 1. Fetch real Appwrite Auth accounts
-    const authList = await users.list();
+    // 1. Fetch all real Appwrite Auth accounts (paginated beyond Appwrite's 25-item default)
+    const allAuthUsers: any[] = [];
+    let userCursor: string | null = null;
+    while (true) {
+      const queries = [Query.orderDesc("$createdAt"), Query.limit(100)];
+      if (userCursor) queries.push(Query.cursorAfter(userCursor));
+      const authPage = await users.list(queries);
+      allAuthUsers.push(...authPage.users);
+      if (authPage.users.length < 100) break;
+      userCursor = authPage.users[authPage.users.length - 1].$id;
+    }
 
-    // 2. Fetch users_meta table
+    // 2. Fetch all users_meta rows (paginated)
     let metaRows: Record<string, any> = {};
     try {
-      const metaList = await tablesDB.listRows(databaseId, "users_meta");
-      for (const row of metaList.rows) {
-        metaRows[row.userId || row.$id] = row;
+      let metaCursor: string | null = null;
+      while (true) {
+        const queries = [Query.limit(100)];
+        if (metaCursor) queries.push(Query.cursorAfter(metaCursor));
+        const metaList = await tablesDB.listRows(databaseId, "users_meta", queries);
+        for (const row of metaList.rows) {
+          metaRows[row.userId || row.$id] = row;
+        }
+        if (metaList.rows.length < 100) break;
+        metaCursor = metaList.rows[metaList.rows.length - 1].$id;
       }
     } catch (e) {
       console.warn("Could not fetch users_meta rows:", e);
     }
 
     // 3. Merge Auth users with metadata
-    const memberList = authList.users.map((u) => {
+    const memberList = allAuthUsers.map((u) => {
       const meta = metaRows[u.$id] || {};
       const formattedDate = new Date(u.registration).toLocaleDateString("en-GB", {
         day: "2-digit",
@@ -89,6 +106,7 @@ export async function GET() {
         status: status as "Active" | "Pending" | "Suspended",
         joinedDate: meta.joinedAt || formattedDate,
         lastActive: formattedLastActive,
+        accessedAt: u.accessedAt || "",
         avatarUrl,
         emailVerified: u.emailVerification,
         provider: "Google OAuth2",
@@ -96,11 +114,26 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({
-      success: true,
-      total: memberList.length,
-      users: memberList,
-    });
+    const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const monthlyActiveUsers = memberList.filter((m) => {
+      if (!m.accessedAt) return false;
+      const ts = Date.parse(m.accessedAt);
+      return !Number.isNaN(ts) && ts >= thirtyDaysAgo;
+    }).length;
+
+    return NextResponse.json(
+      {
+        success: true,
+        total: memberList.length,
+        monthlyActiveUsers,
+        users: memberList,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      }
+    );
   } catch (error: unknown) {
     console.error("Error fetching Appwrite users:", error);
     return NextResponse.json(

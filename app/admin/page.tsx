@@ -959,6 +959,7 @@ function AdminPageContent() {
   };
 
   const [isConnecting, setIsConnecting] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isRunningIpoSync, setIsRunningIpoSync] = useState(false);
 
   const showNotification = (msg: string, type: "success" | "error" | "info" = "success") => {
@@ -1699,9 +1700,15 @@ function AdminPageContent() {
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <button
             type="button"
-            onClick={() => {
-              syncFromAppwrite();
-              showNotification("Database refreshed", "info");
+            disabled={isRefreshing}
+            onClick={async () => {
+              setIsRefreshing(true);
+              try {
+                await syncFromAppwrite();
+                showNotification("Database refreshed", "info");
+              } finally {
+                setIsRefreshing(false);
+              }
             }}
             style={{
               padding: "7px 14px",
@@ -1711,10 +1718,11 @@ function AdminPageContent() {
               fontSize: "12px",
               fontWeight: "600",
               color: "#334155",
-              cursor: "pointer",
+              cursor: isRefreshing ? "wait" : "pointer",
+              opacity: isRefreshing ? 0.7 : 1,
             }}
           >
-            Refresh
+            {isRefreshing ? "Refreshing..." : "Refresh"}
           </button>
 
           {activeTab === "reports" && (
@@ -2567,10 +2575,15 @@ function AdminPageContent() {
               <div style={{ fontSize: "24px", fontWeight: "700", color: "#0f172a", marginTop: "4px" }}>{users.length}</div>
             </div>
             <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "16px 20px" }}>
-              <div style={{ fontSize: "11.5px", fontWeight: "600", textTransform: "uppercase", color: "#047857", letterSpacing: "0.04em" }}>Active Accounts</div>
+              <div style={{ fontSize: "11.5px", fontWeight: "600", textTransform: "uppercase", color: "#047857", letterSpacing: "0.04em" }}>Monthly Active Users</div>
               <div style={{ fontSize: "24px", fontWeight: "700", color: "#047857", marginTop: "4px" }}>
-                {users.filter((u) => u.status === "Active").length}
+                {users.filter((u) => {
+                  if (!u.accessedAt) return false;
+                  const ts = Date.parse(u.accessedAt);
+                  return !Number.isNaN(ts) && ts >= Date.now() - 30 * 24 * 60 * 60 * 1000;
+                }).length}
               </div>
+              <div style={{ fontSize: "11px", color: "#64748b", marginTop: "2px" }}>Active in the last 30 days</div>
             </div>
             <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "16px 20px" }}>
               <div style={{ fontSize: "11.5px", fontWeight: "600", textTransform: "uppercase", color: "#b45309", letterSpacing: "0.04em" }}>All Members</div>

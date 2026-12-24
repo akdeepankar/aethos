@@ -1238,12 +1238,9 @@ footer{background:var(--paper);color:var(--muted);padding-top:59px;border-top:1p
   text-decoration: underline;
 }
 
-/* Two Column Layout */
+/* Single Column Layout */
 .rl-layout {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 36px;
-  align-items: start;
+  display: block;
   position: relative;
 }
 
@@ -1473,9 +1470,10 @@ footer{background:var(--paper);color:var(--muted);padding-top:59px;border-top:1p
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   border-bottom: 1px solid #e2e8f0;
-  padding: 12px 0;
-  margin-top: -12px;
+  padding: 4px 0 0;
+  margin-top: 0;
   margin-bottom: 24px;
   position: sticky;
   top: 64px;
@@ -1486,19 +1484,30 @@ footer{background:var(--paper);color:var(--muted);padding-top:59px;border-top:1p
 
 .rl-tabs {
   display: flex;
-  gap: 28px;
+  gap: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  min-width: 0;
+}
+
+.rl-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .rl-tab {
   background: none;
   border: none;
+  border-bottom: 2.5px solid transparent;
   cursor: pointer;
   font-size: 13.5px;
   font-weight: 500;
   color: #64748b;
-  padding: 6px 0;
+  padding: 10px 0 12px;
   position: relative;
-  transition: color 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .rl-tab:hover {
@@ -1508,22 +1517,15 @@ footer{background:var(--paper);color:var(--muted);padding-top:59px;border-top:1p
 .rl-tab.active {
   color: #0f172a;
   font-weight: 600;
-}
-
-.rl-tab.active::after {
-  content: '';
-  position: absolute;
-  bottom: -13px;
-  left: 0;
-  right: 0;
-  height: 2.5px;
-  background: #d97706;
+  border-bottom-color: #d97706;
 }
 
 .rl-controls {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  padding-bottom: 8px;
+  flex-shrink: 0;
 }
 
 .rl-sort-wrap {
@@ -1892,6 +1894,25 @@ footer{background:var(--paper);color:var(--muted);padding-top:59px;border-top:1p
   }
 }
 
+@media (max-width: 1120px) {
+  .rl-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    border-bottom: none;
+    padding: 0;
+  }
+
+  .rl-tabs {
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .rl-controls {
+    padding-bottom: 0;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 860px) {
   .rl-container {
     padding: 20px 18px 48px;
@@ -1979,90 +2000,24 @@ footer{background:var(--paper);color:var(--muted);padding-top:59px;border-top:1p
   }
 
   .rl-layout {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .rl-filter-sidebar {
-    display: none;
-  }
-
-  .rl-filter-sidebar.mobile-open {
-    display: flex;
-    position: static;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 24px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.06);
-    max-height: none;
-    overflow: visible;
-  }
-
-  .rl-filter-close-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: #f1f5f9;
-  }
-
-  .rl-filter-close-btn:hover {
-    background: #e2e8f0;
-  }
-
-  .rl-filter-mobile-footer {
     display: block;
-    margin-top: 8px;
-    padding-top: 14px;
-    border-top: 1px solid #e2e8f0;
-  }
-
-  .rl-filter-apply-btn {
-    width: 100%;
-    padding: 10px 16px;
-    background: #0f172a;
-    color: #ffffff;
-    border: none;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s ease;
-  }
-
-  .rl-filter-apply-btn:hover {
-    background: #1e293b;
   }
 
   .rl-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 14px;
     top: 0;
     margin-top: 0;
     margin-bottom: 20px;
-    padding: 10px 0;
   }
 
   .rl-tabs {
-    overflow-x: auto;
-    padding-bottom: 8px;
     gap: 20px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .rl-tabs::-webkit-scrollbar {
-    display: none;
   }
 
   .rl-controls {
     justify-content: space-between;
     width: 100%;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .rl-grid {

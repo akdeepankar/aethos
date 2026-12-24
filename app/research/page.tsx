@@ -2,15 +2,41 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { reports as defaultReports, Report } from "../_lib/content";
+import { Report } from "../_lib/content";
 import { useAdminStore } from "../_lib/admin-store";
 import { usePaidAccess } from "../_hooks/use-paid-access";
 
-type TabFilter = "all" | "saved" | "unread";
+type ResearchTypeTab =
+  | "all"
+  | "Stock deep dives"
+  | "Sector studies"
+  | "Thematic research"
+  | "IPO notes";
+type ReadingFilter = "all" | "saved" | "unread";
 type SortOption = "newest" | "oldest";
 type ViewMode = "grid" | "list";
+
+const RESEARCH_TYPE_TABS: { id: ResearchTypeTab; label: string }[] = [
+  { id: "all", label: "All research" },
+  { id: "Stock deep dives", label: "Stock deep dives" },
+  { id: "Sector studies", label: "Sector studies" },
+  { id: "Thematic research", label: "Thematic research" },
+  { id: "IPO notes", label: "IPO notes" },
+];
+
+function matchesResearchType(report: Report, selectedType: string): boolean {
+  const reportType = (report.researchType || "").trim().toLowerCase();
+  const target = selectedType.trim().toLowerCase();
+  if (reportType) {
+    return reportType === target;
+  }
+  const tag = (report.tag || "").trim().toLowerCase();
+  if (target === "stock deep dives") return tag.includes("deep dive");
+  if (target === "sector studies") return tag.includes("sector");
+  if (target === "thematic research") return tag.includes("thematic");
+  if (target === "ipo notes") return tag.includes("ipo");
+  return tag.includes(target.replace(/s$/, ""));
+}
 
 function reportTimestamp(date: string) {
   const value = (date || "").trim();
@@ -28,18 +54,14 @@ function reportTimestamp(date: string) {
 }
 
 export default function ResearchPage() {
-  const router = useRouter();
   const { reports: storeReports } = useAdminStore();
   const { isPaid, checking: checkingPaid } = usePaidAccess();
   const allReports = storeReports ?? [];
 
   // State management
-  const [activeTab, setActiveTab] = useState<TabFilter>("all");
+  const [activeTab, setActiveTab] = useState<ResearchTypeTab>("all");
+  const [readingFilter, setReadingFilter] = useState<ReadingFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [companySearch, setCompanySearch] = useState("");
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
-  const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
-  const [publishedFilter, setPublishedFilter] = useState("any");
   const [sortOption, setSortOption] = useState<SortOption>("newest");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [savedSlugs, setSavedSlugs] = useState<Record<string, boolean>>(() => {
@@ -60,7 +82,6 @@ export default function ResearchPage() {
       return {};
     }
   });
-  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Toggle bookmark / saved in user's browser storage
@@ -90,61 +111,11 @@ export default function ResearchPage() {
 
   // Reset filters
   const handleReset = () => {
-    setSelectedTypes([]);
-    setSelectedSectors([]);
-    setCompanySearch("");
     setSearchQuery("");
-    setPublishedFilter("any");
     setActiveTab("all");
+    setReadingFilter("all");
     setCurrentPage(1);
   };
-
-  const removeType = (type: string) => {
-    setSelectedTypes((prev) => prev.filter((t) => t !== type));
-    setCurrentPage(1);
-  };
-
-  const removeSector = (sector: string) => {
-    setSelectedSectors((prev) => prev.filter((s) => s !== sector));
-    setCurrentPage(1);
-  };
-
-  const clearCompanySearch = () => {
-    setCompanySearch("");
-    setCurrentPage(1);
-  };
-
-  const clearPublishedFilter = () => {
-    setPublishedFilter("any");
-    setCurrentPage(1);
-  };
-
-  const activeFilterCount =
-    selectedTypes.length +
-    selectedSectors.length +
-    (companySearch.trim() ? 1 : 0) +
-    (publishedFilter !== "any" ? 1 : 0);
-
-  const hasActiveFilters = activeFilterCount > 0 || searchQuery.trim().length > 0;
-
-  const researchTypes = [
-    "Stock deep dives",
-    "Sector studies",
-    "Thematic research",
-    "IPO notes",
-    "Results analysis",
-    "Company updates",
-  ];
-
-  const sectorOptions = [
-    "Electrical equipment",
-    "Pharmaceuticals",
-    "Industrials",
-    "Consumer",
-    "Auto components",
-    "Building materials",
-    "Chemicals",
-  ];
 
   // Filtering
   const filteredReports = useMemo(() => {
@@ -152,9 +123,14 @@ export default function ResearchPage() {
       const isSaved = Boolean(savedSlugs[report.slug]);
       const isUnread = !readSlugs[report.slug];
 
-      // Tab filter
-      if (activeTab === "saved" && !isSaved) return false;
-      if (activeTab === "unread" && !isUnread) return false;
+      // Reading status filter
+      if (readingFilter === "saved" && !isSaved) return false;
+      if (readingFilter === "unread" && !isUnread) return false;
+
+      // Research type tab filter
+      if (activeTab !== "all" && !matchesResearchType(report, activeTab)) {
+        return false;
+      }
 
       // Main search query
       if (searchQuery.trim()) {
@@ -164,40 +140,15 @@ export default function ResearchPage() {
         const matchesTag = (report.tag || "").toLowerCase().includes(q);
         const matchesSector = (report.sector || "").toLowerCase().includes(q);
         const matchesCompany = (report.company || "").toLowerCase().includes(q);
-        if (!matchesTitle && !matchesDeck && !matchesTag && !matchesSector && !matchesCompany) {
+        const matchesType = (report.researchType || "").toLowerCase().includes(q);
+        if (!matchesTitle && !matchesDeck && !matchesTag && !matchesSector && !matchesCompany && !matchesType) {
           return false;
         }
       }
 
-      // Company specific filter
-      if (companySearch.trim()) {
-        const cq = companySearch.toLowerCase();
-        const matchesCompany = (report.company || "").toLowerCase().includes(cq) ||
-          report.title.toLowerCase().includes(cq);
-        if (!matchesCompany) return false;
-      }
-
-      // Research Type checkboxes
-      if (selectedTypes.length > 0) {
-        const reportType = report.researchType || "";
-        const tag = report.tag || "";
-        const matchesType = selectedTypes.some(
-          (t) =>
-            reportType.toLowerCase() === t.toLowerCase() ||
-            tag.toLowerCase().includes(t.toLowerCase().replace(/s$/, ""))
-        );
-        if (!matchesType) return false;
-      }
-
-      // Sector checkboxes
-      if (selectedSectors.length > 0) {
-        const reportSector = report.sector || "";
-        if (!selectedSectors.includes(reportSector)) return false;
-      }
-
       return true;
     });
-  }, [allReports, activeTab, searchQuery, companySearch, selectedTypes, selectedSectors, savedSlugs, readSlugs]);
+  }, [allReports, activeTab, readingFilter, searchQuery, savedSlugs, readSlugs]);
 
   // Sorting
   const sortedReports = useMemo(() => {
@@ -210,7 +161,6 @@ export default function ResearchPage() {
   }, [filteredReports, sortOption]);
 
   const itemsPerPage = 6;
-  const totalItems = allReports.length > 0 ? allReports.length : 48;
   const paginatedReports = sortedReports.slice(
     (currentPage - 1) * itemsPerPage,
     currentPage * itemsPerPage
@@ -264,267 +214,55 @@ export default function ResearchPage() {
         )}
       </div>
 
-      {/* Mobile Filter Toggle Bar */}
-      <div className="rl-mobile-filter-bar">
-        <button
-          type="button"
-          className={`rl-mobile-filter-btn ${showMobileFilters ? "active" : ""}`}
-          onClick={() => setShowMobileFilters((prev) => !prev)}
-          aria-expanded={showMobileFilters}
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="4" y1="21" x2="4" y2="14" />
-            <line x1="4" y1="10" x2="4" y2="3" />
-            <line x1="12" y1="21" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12" y2="3" />
-            <line x1="20" y1="21" x2="20" y2="16" />
-            <line x1="20" y1="12" x2="20" y2="3" />
-            <line x1="1" y1="14" x2="7" y2="14" />
-            <line x1="9" y1="8" x2="15" y2="8" />
-            <line x1="17" y1="16" x2="23" y2="16" />
-          </svg>
-          <span>{showMobileFilters ? "Hide Filters" : "Filter Research"}</span>
-          {activeFilterCount > 0 && (
-            <span className="rl-mobile-filter-badge">{activeFilterCount}</span>
-          )}
-          <svg
-            className={`rl-mobile-chevron ${showMobileFilters ? "open" : ""}`}
-            viewBox="0 0 24 24"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-
-        {hasActiveFilters && (
-          <button type="button" onClick={handleReset} className="rl-mobile-reset-btn">
-            Reset all
-          </button>
-        )}
-      </div>
-
-      {/* Active Filter Chips (Removable tags) */}
-      {hasActiveFilters && (
-        <div className="rl-active-chips-bar">
-          <div className="rl-active-chips-list">
-            {selectedTypes.map((type) => (
-              <span key={type} className="rl-active-chip">
-                <span>{type}</span>
-                <button type="button" onClick={() => removeType(type)} aria-label={`Remove ${type} filter`}>
-                  ×
-                </button>
-              </span>
-            ))}
-            {selectedSectors.map((sector) => (
-              <span key={sector} className="rl-active-chip">
-                <span>{sector}</span>
-                <button type="button" onClick={() => removeSector(sector)} aria-label={`Remove ${sector} filter`}>
-                  ×
-                </button>
-              </span>
-            ))}
-            {companySearch && (
-              <span className="rl-active-chip">
-                <span>Co: {companySearch}</span>
-                <button type="button" onClick={clearCompanySearch} aria-label="Remove company filter">
-                  ×
-                </button>
-              </span>
-            )}
-            {publishedFilter !== "any" && (
-              <span className="rl-active-chip">
-                <span>{publishedFilter}</span>
-                <button type="button" onClick={clearPublishedFilter} aria-label="Remove time filter">
-                  ×
-                </button>
-              </span>
-            )}
-          </div>
-          <button type="button" onClick={handleReset} className="rl-chips-clear-all">
-            Clear all
-          </button>
-        </div>
-      )}
-
-      {/* Two Column Layout: Left Filter Sidebar & Right Research Content */}
+      {/* Full-Width Research Content Area */}
       <div className="rl-layout">
-        {/* Left Filter Column / Drawer */}
-        <aside className={`rl-filter-sidebar ${showMobileFilters ? "mobile-open" : ""}`}>
-          <div className="rl-filter-header">
-            <span className="rl-filter-title">Refine your search</span>
-            <div className="rl-filter-header-actions">
-              <button type="button" onClick={handleReset} className="rl-filter-reset">
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowMobileFilters(false)}
-                className="rl-filter-close-btn"
-                aria-label="Close filters"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          {/* Research Type Group */}
-          <div className="rl-filter-group">
-            <h3 className="rl-group-label">Research type</h3>
-            <div className="rl-checkbox-list">
-              {researchTypes.map((type) => {
-                const checked = selectedTypes.includes(type);
-                return (
-                  <label key={type} className="rl-checkbox-item">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setSelectedTypes((prev) => [...prev, type]);
-                        } else {
-                          setSelectedTypes((prev) => prev.filter((t) => t !== type));
-                        }
-                        setCurrentPage(1);
-                      }}
-                    />
-                    <span className="rl-checkbox-custom" />
-                    <span className="rl-checkbox-text">{type}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Sector Group */}
-          <div className="rl-filter-group">
-            <h3 className="rl-group-label">Sector</h3>
-            <div className="rl-checkbox-list">
-              {sectorOptions.map((sector) => {
-                const checked = selectedSectors.includes(sector);
-                return (
-                  <label key={sector} className="rl-checkbox-item">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setSelectedSectors((prev) => [...prev, sector]);
-                        } else {
-                          setSelectedSectors((prev) => prev.filter((s) => s !== sector));
-                        }
-                        setCurrentPage(1);
-                      }}
-                    />
-                    <span className="rl-checkbox-custom" />
-                    <span className="rl-checkbox-text">{sector}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Company Search Group */}
-          <div className="rl-filter-group">
-            <h3 className="rl-group-label">Company</h3>
-            <div className="rl-company-input-wrap">
-              <svg className="rl-company-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" strokeLinecap="round" />
-              </svg>
-              <input
-                type="text"
-                className="rl-company-input"
-                placeholder="Find company..."
-                value={companySearch}
-                onChange={(e) => {
-                  setCompanySearch(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Published Group */}
-          <div className="rl-filter-group">
-            <h3 className="rl-group-label">Published</h3>
-            <div className="rl-select-wrap">
-              <select
-                className="rl-select"
-                value={publishedFilter}
-                onChange={(e) => setPublishedFilter(e.target.value)}
-              >
-                <option value="any">Any time</option>
-                <option value="7d">Past 7 days</option>
-                <option value="30d">Past 30 days</option>
-                <option value="6m">Past 6 months</option>
-                <option value="1y">Past year</option>
-              </select>
-              <svg className="rl-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Mobile Apply Button */}
-          <div className="rl-filter-mobile-footer">
-            <button
-              type="button"
-              className="rl-filter-apply-btn"
-              onClick={() => setShowMobileFilters(false)}
-            >
-              Show {sortedReports.length} {sortedReports.length === 1 ? "Report" : "Reports"}
-            </button>
-          </div>
-        </aside>
-
-        {/* Right Main Content Area */}
         <main className="rl-content-area">
-          {/* Top Bar: Tabs & View/Sort Controls */}
+          {/* Top Bar: Research Type Tabs & View/Sort Controls */}
           <div className="rl-toolbar">
-            {/* Tabs */}
-            <div className="rl-tabs">
-              <button
-                type="button"
-                className={`rl-tab ${activeTab === "all" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveTab("all");
-                  setCurrentPage(1);
-                }}
-              >
-                All research
-              </button>
-              <button
-                type="button"
-                className={`rl-tab ${activeTab === "saved" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveTab("saved");
-                  setCurrentPage(1);
-                }}
-              >
-                Saved
-              </button>
-              <button
-                type="button"
-                className={`rl-tab ${activeTab === "unread" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveTab("unread");
-                  setCurrentPage(1);
-                }}
-              >
-                Unread
-              </button>
+            <div className="rl-tabs" role="tablist" aria-label="Research types">
+              {RESEARCH_TYPE_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={`rl-tab ${activeTab === tab.id ? "active" : ""}`}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setCurrentPage(1);
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            {/* Sort & View Mode Controls */}
+            {/* Status, Sort & View Mode Controls */}
             <div className="rl-controls">
+              <div className="rl-sort-wrap">
+                <select
+                  className="rl-sort-select"
+                  aria-label="Filter by reading status"
+                  value={readingFilter}
+                  onChange={(e) => {
+                    setReadingFilter(e.target.value as ReadingFilter);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="all">All status</option>
+                  <option value="saved">Saved</option>
+                  <option value="unread">Unread</option>
+                </select>
+                <svg className="rl-sort-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+
               {/* Sort dropdown */}
               <div className="rl-sort-wrap">
                 <select
                   className="rl-sort-select"
+                  aria-label="Sort research reports"
                   value={sortOption}
                   onChange={(e) => setSortOption(e.target.value as SortOption)}
                 >

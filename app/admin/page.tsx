@@ -38,8 +38,7 @@ const RESEARCH_TYPES = [
   "Sector studies",
   "Thematic research",
   "IPO notes",
-  "Results analysis",
-  "Company updates",
+  "Management meeting",
 ];
 
 const DEFAULT_REPORT_HTML = `<article class="report-content" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; line-height: 1.65; max-width: 900px; margin: 0 auto; padding: 20px 0;">

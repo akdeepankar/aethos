@@ -11,7 +11,8 @@ type ResearchTypeTab =
   | "Stock deep dives"
   | "Sector studies"
   | "Thematic research"
-  | "IPO notes";
+  | "IPO notes"
+  | "Management meeting";
 type ReadingFilter = "all" | "saved" | "unread";
 type SortOption = "newest" | "oldest";
 type ViewMode = "grid" | "list";
@@ -22,6 +23,7 @@ const RESEARCH_TYPE_TABS: { id: ResearchTypeTab; label: string }[] = [
   { id: "Sector studies", label: "Sector studies" },
   { id: "Thematic research", label: "Thematic research" },
   { id: "IPO notes", label: "IPO notes" },
+  { id: "Management meeting", label: "Management meeting" },
 ];
 
 function matchesResearchType(report: Report, selectedType: string): boolean {
@@ -35,6 +37,7 @@ function matchesResearchType(report: Report, selectedType: string): boolean {
   if (target === "sector studies") return tag.includes("sector");
   if (target === "thematic research") return tag.includes("thematic");
   if (target === "ipo notes") return tag.includes("ipo");
+  if (target === "management meeting") return tag.includes("management meeting") || tag.includes("promoter interaction");
   return tag.includes(target.replace(/s$/, ""));
 }
 

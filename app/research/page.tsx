@@ -12,12 +12,14 @@ type ResearchTypeTab =
   | "Sector studies"
   | "Thematic research"
   | "IPO notes"
-  | "Management meeting";
+  | "Management meeting"
+  | "Weekend Read";
 type ReadingFilter = "all" | "saved" | "unread";
 type SortOption = "newest" | "oldest";
 type ViewMode = "grid" | "list";
 
-const RESEARCH_TYPE_TABS: { id: ResearchTypeTab; label: string }[] = [
+const RESEARCH_TYPE_TABS: { id: ResearchTypeTab; label: string; highlighted?: boolean }[] = [
+  { id: "Weekend Read", label: "Weekend Read", highlighted: true },
   { id: "all", label: "All research" },
   { id: "Stock deep dives", label: "Stock deep dives" },
   { id: "Sector studies", label: "Sector studies" },
@@ -38,6 +40,7 @@ function matchesResearchType(report: Report, selectedType: string): boolean {
   if (target === "thematic research") return tag.includes("thematic");
   if (target === "ipo notes") return tag.includes("ipo");
   if (target === "management meeting") return tag.includes("management meeting") || tag.includes("promoter interaction");
+  if (target === "weekend read") return tag.includes("weekend read");
   return tag.includes(target.replace(/s$/, ""));
 }
 
@@ -130,8 +133,10 @@ export default function ResearchPage() {
       if (readingFilter === "saved" && !isSaved) return false;
       if (readingFilter === "unread" && !isUnread) return false;
 
-      // Research type tab filter
-      if (activeTab !== "all" && !matchesResearchType(report, activeTab)) {
+      // Research type tab filter (exclude Weekend Read from "All research")
+      if (activeTab === "all") {
+        if (matchesResearchType(report, "Weekend Read")) return false;
+      } else if (!matchesResearchType(report, activeTab)) {
         return false;
       }
 
@@ -229,7 +234,7 @@ export default function ResearchPage() {
                   type="button"
                   role="tab"
                   aria-selected={activeTab === tab.id}
-                  className={`rl-tab ${activeTab === tab.id ? "active" : ""}`}
+                  className={`rl-tab ${tab.highlighted ? "rl-tab-highlighted" : ""} ${activeTab === tab.id ? "active" : ""}`}
                   onClick={() => {
                     setActiveTab(tab.id);
                     setCurrentPage(1);
